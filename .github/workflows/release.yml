@@ -1,0 +1,31 @@
+name: Release
+
+# Every change on main (PR merge, commit or push) publishes a patch release.
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the next patch release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Bump from the latest *release*, not the latest tag: the stale 1.0.0 tag is not on main.
+          latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName 2>/dev/null || true)
+          if [ -z "$latest" ]; then
+            next="0.1.0"
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            next="${major}.${minor}.$((patch + 1))"
+          fi
+          gh release create "$next" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$next" --generate-notes
